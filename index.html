@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Simulateur Serveur Web</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="web/style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <a class="brand" href="#simulation">
+      <svg class="brand-mark" viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><path d="M16 1 L19 13 L31 16 L19 19 L16 31 L13 19 L1 16 L13 13 Z"/></svg>
+      <span>Simulateur serveur web</span>
+    </a>
+    <nav class="nav" aria-label="Sections">
+      <a href="#simulation">Simulation</a>
+      <a href="#indicateurs">Indicateurs</a>
+      <a href="#markov">Chaîne de Markov</a>
+      <a href="#comparaison">Comparaison</a>
+      <a href="#optimisation">Optimisation</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- ================= Hero ================= -->
+  <section class="hero">
+    <div class="hero-text">
+      <h1>
+        <span class="hl">Simulez un serveur web</span>
+        <span class="hl">et voyez sa file d'attente</span>
+      </h1>
+      <p class="lead">Réglez le débit d'arrivée, la vitesse de service, le nombre de serveurs et la capacité. La simulation tourne en direct et se compare à chaque instant aux formules des files M/M/c/K.</p>
+    </div>
+    <aside class="card card-dark model-card" aria-live="polite">
+      <p class="eyebrow">Modèle en cours</p>
+      <p class="model-name" id="model-name">M/M/2/10</p>
+      <p class="model-meta"><span id="model-rho">ρ = 0,80</span><span class="pill" id="model-status">stable</span></p>
+      <p class="model-note" id="model-note"></p>
+    </aside>
+  </section>
+
+  <!-- ================= Simulation ================= -->
+  <section id="simulation" class="section">
+    <div class="sec-head">
+      <h2><span class="hl">Simulation</span></h2>
+      <p>Chaque point est une requête. Elle arrive, attend si tous les serveurs sont occupés, est servie, ou est rejetée quand le système est plein.</p>
+    </div>
+
+    <div class="sim-grid">
+      <article class="card card-grey params">
+        <h3>Paramètres</h3>
+
+        <div class="field">
+          <div class="field-head"><label for="lambda">Arrivées <abbr title="taux d'arrivée">λ</abbr></label><output id="lambda-out" for="lambda">8 req/s</output></div>
+          <input type="range" id="lambda" min="0.5" max="20" step="0.5" value="8">
+        </div>
+        <div class="field">
+          <div class="field-head"><label for="mu">Service <abbr title="taux de service par serveur">μ</abbr> par serveur</label><output id="mu-out" for="mu">5 req/s</output></div>
+          <input type="range" id="mu" min="1" max="50" step="0.5" value="5">
+        </div>
+        <div class="field">
+          <div class="field-head"><label for="c">Serveurs <abbr title="nombre de serveurs">c</abbr></label><output id="c-out" for="c">2</output></div>
+          <input type="range" id="c" min="1" max="8" step="1" value="2">
+        </div>
+        <div class="field">
+          <div class="field-head"><label for="K">Capacité <abbr title="clients en service + en attente">K</abbr></label><output id="K-out" for="K">10</output></div>
+          <input type="range" id="K" min="1" max="40" step="1" value="10">
+          <label class="check" for="K-inf"><input type="checkbox" id="K-inf"> File illimitée (K = ∞)</label>
+        </div>
+
+        <fieldset class="scenarios">
+          <legend>Scénario de charge</legend>
+          <div class="chips">
+            <label class="chip"><input type="radio" name="scenario" value="manual" checked><span>Manuel</span></label>
+            <label class="chip"><input type="radio" name="scenario" value="normal"><span>Charge normale</span></label>
+            <label class="chip"><input type="radio" name="scenario" value="pic"><span>Pic de charge</span></label>
+            <label class="chip"><input type="radio" name="scenario" value="surcharge"><span>Surcharge</span></label>
+            <label class="chip"><input type="radio" name="scenario" value="montee"><span>Montée en charge</span></label>
+          </div>
+          <p class="hint" id="scenario-note"></p>
+        </fieldset>
+
+        <div class="controls">
+          <button type="button" class="btn btn-primary" id="play">Pause</button>
+          <button type="button" class="btn btn-secondary" id="step">Un événement</button>
+          <button type="button" class="btn btn-secondary" id="reset">Réinitialiser</button>
+        </div>
+        <div class="field speed">
+          <label for="speed">Vitesse</label>
+          <select id="speed">
+            <option value="0.1">×0,1 (très lent)</option>
+            <option value="0.25">×0,25</option>
+            <option value="0.5">×0,5</option>
+            <option value="1" selected>×1 (temps réel)</option>
+            <option value="2">×2</option>
+            <option value="5">×5</option>
+            <option value="10">×10</option>
+            <option value="30">×30 (mesures rapides)</option>
+          </select>
+        </div>
+      </article>
+
+      <article class="card card-dark live">
+        <div class="card-head">
+          <h3><span class="hl hl-white">Serveur en direct</span></h3>
+          <p class="clock" id="sim-clock">t = 0 s</p>
+        </div>
+        <canvas id="scene" aria-label="Animation : les requêtes arrivent, attendent dans la file et sont servies ou rejetées"></canvas>
+        <dl class="counters">
+          <div><dt>Arrivées</dt><dd id="cnt-arr">0</dd></div>
+          <div><dt>Servies</dt><dd id="cnt-served">0</dd></div>
+          <div><dt>Rejetées</dt><dd id="cnt-rej" class="bad">0</dd></div>
+          <div><dt>En attente</dt><dd id="cnt-queue">0</dd></div>
+          <div><dt>En service</dt><dd id="cnt-busy">0</dd></div>
+        </dl>
+      </article>
+    </div>
+
+    <article class="card card-dark chart-card">
+      <div class="card-head">
+        <h3><span class="hl hl-white">Clients dans le système</span></h3>
+        <ul class="legend" aria-label="Légende">
+          <li><i class="sw sw-lime"></i>N(t) simulé</li>
+          <li><i class="sw sw-amber"></i>λ (axe de droite)</li>
+          <li><i class="sw sw-white sw-dash"></i>Q théorique</li>
+          <li><i class="sw sw-red sw-dash"></i>K</li>
+        </ul>
+      </div>
+      <canvas id="chart-n" aria-label="Nombre de clients dans le système en fonction du temps"></canvas>
+    </article>
+  </section>
+
+  <!-- ================= Indicateurs ================= -->
+  <section id="indicateurs" class="section">
+    <div class="sec-head">
+      <h2><span class="hl">Indicateurs</span></h2>
+      <p>Valeur mesurée dans la simulation, et valeur donnée par la théorie en régime permanent. L'écart se resserre quand la mesure dure.</p>
+    </div>
+    <div class="ind-bar">
+      <p id="ind-since" class="hint"></p>
+      <button type="button" class="btn btn-secondary btn-small" id="reset-stats">Remettre les mesures à zéro</button>
+    </div>
+    <p class="notice" id="ind-note" hidden></p>
+    <div class="tiles" id="tiles"></div>
+  </section>
+
+  <!-- ================= Chaîne de Markov ================= -->
+  <section id="markov" class="section">
+    <div class="sec-head">
+      <h2><span class="hl">Chaîne de Markov</span></h2>
+      <p>L'état est le nombre de requêtes dans le système. Le cercle allumé est l'état actuel. Les flèches portent les taux de transition.</p>
+    </div>
+    <article class="card card-grey">
+      <div class="diagram-scroll" id="markov-diagram"></div>
+      <p class="hint diagram-legend">Flèche du haut : une arrivée (taux λ). Flèche du bas : une fin de service (taux min(n, c)·μ). « p » vient de la théorie, « mesuré » est la part du temps passée dans cet état.</p>
+    </article>
+    <div class="two-col">
+      <article class="card card-dark chart-card">
+        <div class="card-head">
+          <h3><span class="hl hl-white">Probabilité de chaque état</span></h3>
+          <ul class="legend" aria-label="Légende">
+            <li><i class="sw sw-white sw-outline"></i>p(n) théorie</li>
+            <li><i class="sw sw-lime"></i>mesuré</li>
+          </ul>
+        </div>
+        <canvas id="chart-pn" aria-label="Probabilité d'être dans chaque état, théorie et simulation"></canvas>
+      </article>
+      <article class="card card-green explain">
+        <h3>Comment la théorie trouve p(n)</h3>
+        <p>En régime permanent, le flux qui monte de l'état n−1 vers n égale le flux qui redescend de n vers n−1 :</p>
+        <p class="formula">λ · p(n−1) = min(n, c) · μ · p(n)</p>
+        <p>On en tire p(n) de proche en proche, puis on divise par la somme pour que le total fasse 1. Quand la file est limitée, p(K) est la probabilité qu'une requête soit rejetée.</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- ================= Comparaison ================= -->
+  <section id="comparaison" class="section">
+    <div class="sec-head">
+      <h2><span class="hl">Comparaison</span></h2>
+      <p>Même charge, même vitesse de service, même capacité : seul le nombre de serveurs change. <span id="cmp-load"></span></p>
+    </div>
+    <div class="cmp-cards" id="cmp-cards"></div>
+    <article class="card card-dark chart-card">
+      <div class="card-head">
+        <h3><span class="hl hl-white">Temps de séjour selon la charge</span></h3>
+        <ul class="legend" id="cmp-legend" aria-label="Légende"></ul>
+      </div>
+      <canvas id="chart-cmp" aria-label="Temps de séjour moyen en fonction du taux d'arrivée, pour plusieurs nombres de serveurs"></canvas>
+    </article>
+  </section>
+
+  <!-- ================= Optimisation ================= -->
+  <section id="optimisation" class="section">
+    <div class="sec-head">
+      <h2><span class="hl">Optimisation</span></h2>
+      <p>Fixez des objectifs de qualité de service. L'outil cherche la plus petite configuration qui les respecte, pour la charge actuelle et pour d'autres niveaux de charge.</p>
+    </div>
+
+    <div class="opt-grid">
+      <article class="card card-grey">
+        <h3>Objectifs</h3>
+        <div class="field">
+          <label for="t-maxR">Temps de séjour R maximal (ms)</label>
+          <input type="number" id="t-maxR" min="1" step="10" value="500" inputmode="decimal">
+        </div>
+        <div class="field">
+          <label for="t-maxReject">Rejet maximal (%)</label>
+          <input type="number" id="t-maxReject" min="0" step="0.5" value="1" inputmode="decimal">
+        </div>
+        <div class="field">
+          <label for="t-maxU">Occupation maximale par serveur (%)</label>
+          <input type="number" id="t-maxU" min="1" max="100" step="5" value="85" inputmode="decimal">
+        </div>
+        <p class="hint">Videz un champ pour ignorer cet objectif.</p>
+      </article>
+
+      <article class="card card-green opt-result">
+        <h3>Recommandation</h3>
+        <p class="eyebrow">Serveurs nécessaires</p>
+        <p class="big" id="opt-servers">—</p>
+        <p class="hint-dark" id="opt-servers-note"></p>
+        <p class="eyebrow">Capacité minimale avec c = <span id="opt-c">2</span></p>
+        <p class="big" id="opt-capacity">—</p>
+        <p class="hint-dark" id="opt-capacity-note"></p>
+        <p class="status-line" id="opt-current"></p>
+        <button type="button" class="btn btn-primary" id="opt-apply" disabled>Appliquer</button>
+      </article>
+    </div>
+
+    <article class="card card-dark chart-card">
+      <div class="card-head">
+        <h3><span class="hl hl-white">Serveurs nécessaires selon la charge</span></h3>
+      </div>
+      <canvas id="chart-opt" aria-label="Nombre de serveurs nécessaires pour plusieurs niveaux de charge"></canvas>
+      <div class="table-wrap">
+        <table class="opt-table" id="opt-table">
+          <thead><tr><th scope="col">Charge λ</th><th scope="col">Serveurs c</th><th scope="col">R</th><th scope="col">Occupation U</th><th scope="col">Rejet</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </article>
+  </section>
+
+  <!-- ================= Notation ================= -->
+  <section id="notation" class="section">
+    <article class="card card-grey">
+      <h3>Notation</h3>
+      <dl class="glossary">
+        <div><dt>λ</dt><dd>taux d'arrivée, en requêtes par seconde</dd></div>
+        <div><dt>μ</dt><dd>taux de service d'un serveur, en requêtes par seconde</dd></div>
+        <div><dt>c</dt><dd>nombre de serveurs</dd></div>
+        <div><dt>K</dt><dd>capacité : clients en service et en attente</dd></div>
+        <div><dt>ρ</dt><dd>charge par serveur, λ / (c·μ)</dd></div>
+        <div><dt>R</dt><dd>temps moyen de séjour (attente et service)</dd></div>
+        <div><dt>W</dt><dd>temps moyen d'attente avant le service</dd></div>
+        <div><dt>Q</dt><dd>nombre moyen de clients dans le système</dd></div>
+        <div><dt>Qw</dt><dd>nombre moyen de clients dans la file</dd></div>
+        <div><dt>U</dt><dd>taux d'utilisation d'un serveur</dd></div>
+        <div><dt>X</dt><dd>débit : requêtes servies par seconde</dd></div>
+        <div><dt>p(n)</dt><dd>probabilité d'avoir n clients ; p(K) est la probabilité de rejet</dd></div>
+      </dl>
+      <p class="hint">Notation du cours Conception et modélisation des réseaux. Les modèles M/M/1, M/M/1/K et M/M/∞ viennent du cours ; M/M/c et M/M/c/K sont de la théorie standard.</p>
+    </article>
+  </section>
+
+</main>
+
+<script type="module" src="web/app.js"></script>
+</body>
+</html>

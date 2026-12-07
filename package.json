@@ -1,0 +1,10 @@
+{
+  "name": "queue-sim",
+  "version": "0.1.0",
+  "description": "Simulation et optimisation d'un serveur web par les chaînes de Markov et les files d'attente",
+  "type": "module",
+  "scripts": {
+    "start": "node serve.js",
+    "test": "node tests/validate.js"
+  }
+}
